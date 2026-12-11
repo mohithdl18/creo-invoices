@@ -1,0 +1,4 @@
+User-agent: *
+Disallow: /
+Allow: /terms
+Allow: /privacy

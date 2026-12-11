@@ -4,6 +4,7 @@ import { requireAuth } from '@/lib/auth';
 import { getRecurrings, getSettings } from '@/lib/data';
 import { Nav } from '@/components/Nav';
 import { MobileNav } from '@/components/MobileNav';
+import { SessionTimer } from '@/components/SessionTimer';
 import { Icon } from '@/components/Icon';
 import { logout } from '@/app/actions';
 import { emailConfigured } from '@/lib/email';
@@ -12,7 +13,7 @@ import { nextRunDate } from '@/lib/recurring';
 import { fmtDate, today } from '@/lib/dates';
 
 export default async function AppLayout({ children }: { children: React.ReactNode }) {
-  await requireAuth();
+  const session = await requireAuth();
   const [s, recs] = await Promise.all([getSettings(), getRecurrings()]);
   const t = today();
   const next = recs.filter(r => r.active).map(r => ({ r, d: nextRunDate(r, t) })).filter(x => x.d).sort((a, b) => a.d!.localeCompare(b.d!))[0];
@@ -28,6 +29,7 @@ export default async function AppLayout({ children }: { children: React.ReactNod
   const logoutBtn = <form action={logout}><button className="flex items-center gap-3 px-3.5 py-2 text-[14px] text-neutral-500 hover:text-ink w-full"><Icon name="logout" size={18} /> Log out</button></form>;
   return (
     <div className="md:flex min-h-screen">
+      <SessionTimer expiresAt={session.expires_at.getTime()} />
       <MobileNav logo={dataUrl(darkLogo(s))} name={s.business_name}>
         <Nav vertical />
         <div className="mt-auto space-y-3">{nextCard}<Nav bottom vertical />{logoutBtn}</div>

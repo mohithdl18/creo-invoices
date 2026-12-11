@@ -94,3 +94,18 @@ export function emailStatusLabel(s: string | null | undefined): { text: string; 
   };
   return m[s] ?? { text: `Email ${s.replace(/_/g, ' ')}`, tone: 'muted' };
 }
+
+/** Short security notice to the business email (SECURITY_ALERT_EMAIL, or the email in Settings). Never throws. */
+export async function sendSecurityAlert(subject: string, lines: string[]) {
+  if (!emailConfigured() || process.env.SECURITY_ALERTS === 'off') return;
+  try {
+    const s = await getSettings();
+    const to = process.env.SECURITY_ALERT_EMAIL || s.email;
+    if (!to) return;
+    await resend().emails.send({
+      from: emailFrom(), to: [to], subject: `[Security] ${subject} — ${s.business_name} invoices`,
+      text: [...lines, '', `Time: ${new Date().toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' })} (India time)`, '',
+        'If this wasn’t you, sign in and open Settings → Security to sign out other devices, and change your password.'].join('\n'),
+    });
+  } catch (e) { console.error('Security alert email failed:', e); }
+}

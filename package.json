@@ -8,7 +8,8 @@
     "start": "next start",
     "lint": "eslint",
     "db:setup": "node scripts/db-setup.mjs",
-    "cron:run": "node scripts/run-cron.mjs"
+    "cron:run": "node scripts/run-cron.mjs",
+    "security": "node scripts/security.mjs"
   },
   "dependencies": {
     "@fontsource/great-vibes": "^5.3.1",

@@ -1,10 +1,12 @@
 'use server';
+import { after } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { redirect } from 'next/navigation';
 import { sql } from '@/lib/db';
-import { checkPassword, createSession, destroySession, requireAuth } from '@/lib/auth';
+import { createSession, destroySession, requireAuth } from '@/lib/auth';
+import { SECURITY, blockStatus, clearFailures, clientInfo, deviceLabel, ensureDeviceId, fmtUntil, inLockdown, isKnownDevice, logEvent, passwordProblem, recordFailure, totpEnabled, verifyPassword, verifyTotp } from '@/lib/security';
 import { createInvoice, updateInvoice, type InvoiceInput } from '@/lib/invoices';
-import { sendInvoice } from '@/lib/email';
+import { sendInvoice, sendSecurityAlert } from '@/lib/email';
 import { runDue, runSchedule } from '@/lib/recurring';
 import { today } from '@/lib/dates';
 import { cleanCode, clientCode } from '@/lib/numbering';
@@ -26,12 +28,77 @@ function urlOrNull(u: string) {
 const isRedirect = (e: unknown) => typeof e === 'object' && e !== null && 'digest' in e && String((e as { digest: string }).digest).startsWith('NEXT_REDIRECT');
 
 // ---------- Auth ----------
-export async function login(_: FormState, f: FormData): Promise<FormState> {
-  if (!checkPassword(str(f, 'password'))) { await new Promise(r => setTimeout(r, 600)); return { error: 'Wrong password' }; }
-  await createSession();
+export type LoginState = { error?: string; needCode?: boolean; left?: number } | undefined;
+const pause = (ms: number) => new Promise(r => setTimeout(r, ms + Math.floor(Math.random() * 250)));
+
+export async function login(_: LoginState, f: FormData): Promise<LoginState> {
+  const problem = passwordProblem();
+  if (problem) return { error: problem };
+  const { ip, ua } = await clientInfo();
+  const device = await ensureDeviceId();
+  const label = deviceLabel(ua);
+  const ev = { ip, device, ua };
+
+  // 1. Is this device or network blocked?
+  const { blocked } = await blockStatus([`device:${device}`, `ip:${ip}`]);
+  if (blocked) {
+    await logEvent('blocked_attempt', { ...ev, detail: blocked.key.split(':')[0] });
+    await pause(700);
+    return { error: `This ${blocked.key.startsWith('ip:') ? 'network' : 'device'} is blocked after too many wrong tries — ${fmtUntil(blocked.blocked_until!)}.` };
+  }
+  // 2. Under a wide attack, only devices that have signed in before may try.
+  if ((await inLockdown()) && !(await isKnownDevice(device))) {
+    await logEvent('lockdown', ev);
+    await pause(700);
+    return { error: 'Sign-in is temporarily limited to devices that have signed in before. Please try again later from a known device.' };
+  }
+  // 3. Check password (and the 6-digit code if two-step login is on).
+  const passwordOk = await verifyPassword(String(f.get('password') ?? ''));
+  const codeOk = !totpEnabled() || (passwordOk && (await verifyTotp(String(f.get('code') ?? '').replace(/\s/g, ''))));
+  if (!passwordOk || !codeOk) {
+    const r = await recordFailure(device, ip, label);
+    await logEvent('login_failed', { ...ev, detail: passwordOk ? 'wrong code' : 'wrong password' });
+    if (r.deviceBlocked || r.ipBlocked) {
+      await logEvent('blocked', { ...ev, detail: r.ipBlocked ? `network ${ip}` : `device (${label})` });
+      after(() => sendSecurityAlert(r.ipBlocked ? 'A network was blocked' : 'A device was blocked', [
+        `After too many wrong sign-in tries, this ${r.ipBlocked ? 'network' : 'device'} was blocked ${SECURITY.blockHours ? `for ${SECURITY.blockHours} hours` : 'until you unblock it'}.`,
+        `Device: ${label}`, `IP address: ${ip}`]));
+      await pause(900);
+      return { error: `Too many wrong tries. This ${r.ipBlocked ? 'network' : 'device'} is now blocked${SECURITY.blockHours ? ` for ${SECURITY.blockHours} hours` : ''}.` };
+    }
+    await pause(900);
+    return { error: `${totpEnabled() ? 'Wrong password or code' : 'Wrong password'}. ${r.left} ${r.left === 1 ? 'try' : 'tries'} left before this device is blocked.`, left: r.left };
+  }
+  // 4. Signed in.
+  const known = await isKnownDevice(device);
+  await clearFailures(device, ip);
+  await createSession(device);
+  await logEvent('login_ok', ev);
+  if (!known) after(() => sendSecurityAlert('New sign-in', ['Someone signed in to your invoices from a new device.', `Device: ${label}`, `IP address: ${ip}`]));
   redirect('/');
 }
 export async function logout() { await destroySession(); redirect('/login'); }
+
+// ---------- Security (Settings → Security) ----------
+export async function revokeSession(f: FormData) {
+  const me = await requireAuth();
+  const id = str(f, 'id');
+  const { ip, ua } = await clientInfo();
+  if (id === 'others') await sql`UPDATE sessions SET revoked_at = now() WHERE revoked_at IS NULL AND id <> ${me.id}`;
+  else await sql`UPDATE sessions SET revoked_at = now() WHERE id = ${id} AND revoked_at IS NULL`;
+  await logEvent('session_revoked', { ip, device: me.device_id, ua, detail: id === 'others' ? 'all other devices' : 'one device' });
+  if (id === me.id) redirect('/login');
+  revalidatePath('/settings/security');
+}
+export async function unblock(f: FormData) {
+  const me = await requireAuth();
+  const key = str(f, 'key');
+  const { ip, ua } = await clientInfo();
+  if (key === 'all') await sql`DELETE FROM login_guard`;
+  else await sql`DELETE FROM login_guard WHERE key = ${key}`;
+  await logEvent('unblocked', { ip, device: me.device_id, ua, detail: key === 'all' ? 'everything' : key.split(':')[0] });
+  revalidatePath('/settings/security');
+}
 
 // ---------- Invoices ----------
 function invoiceInput(f: FormData): InvoiceInput {

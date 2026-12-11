@@ -200,3 +200,40 @@ ALTER TABLE settings ALTER COLUMN terms_url DROP DEFAULT;
 ALTER TABLE settings ALTER COLUMN privacy_url DROP DEFAULT;
 UPDATE settings SET terms_url = NULL WHERE id = 1 AND terms_url = 'https://creocreators.in/terms-and-conditions';
 UPDATE settings SET privacy_url = NULL WHERE id = 1 AND privacy_url = 'https://creocreators.in/privacy-policy';
+
+-- v7: security — server-side sessions (8 hours), per-device / per-IP login blocking, security log.
+CREATE TABLE IF NOT EXISTS sessions (
+  id           TEXT PRIMARY KEY,               -- SHA-256 of the session token (the token itself is never stored)
+  device_id    TEXT NOT NULL,
+  ip           TEXT,
+  user_agent   TEXT,
+  created_at   TIMESTAMPTZ NOT NULL DEFAULT now(),
+  expires_at   TIMESTAMPTZ NOT NULL,
+  last_seen_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  revoked_at   TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS sessions_active_idx ON sessions (expires_at) WHERE revoked_at IS NULL;
+CREATE TABLE IF NOT EXISTS login_guard (
+  key              TEXT PRIMARY KEY,           -- 'device:<id>' or 'ip:<address>'
+  failures         INT NOT NULL DEFAULT 0,
+  first_failure_at TIMESTAMPTZ,
+  last_failure_at  TIMESTAMPTZ,
+  blocked_until    TIMESTAMPTZ,
+  label            TEXT                        -- browser / IP shown in Settings → Security
+);
+CREATE TABLE IF NOT EXISTS security_events (
+  id         BIGSERIAL PRIMARY KEY,
+  at         TIMESTAMPTZ NOT NULL DEFAULT now(),
+  kind       TEXT NOT NULL,                    -- login_ok, login_failed, blocked, blocked_attempt, logout, session_revoked, unblocked, lockdown
+  ip         TEXT,
+  device_id  TEXT,
+  user_agent TEXT,
+  detail     TEXT
+);
+CREATE INDEX IF NOT EXISTS security_events_at_idx ON security_events (at DESC);
+CREATE INDEX IF NOT EXISTS security_events_kind_idx ON security_events (kind, at DESC);
+CREATE TABLE IF NOT EXISTS security_state (k TEXT PRIMARY KEY, v TEXT NOT NULL);
+ALTER TABLE sessions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE login_guard ENABLE ROW LEVEL SECURITY;
+ALTER TABLE security_events ENABLE ROW LEVEL SECURITY;
+ALTER TABLE security_state ENABLE ROW LEVEL SECURITY;

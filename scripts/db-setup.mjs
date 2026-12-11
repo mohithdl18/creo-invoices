@@ -10,8 +10,8 @@ const local = /localhost|127\.0\.0\.1/.test(url);
 const sql = postgres(url, { ssl: local ? false : 'require', max: 1, prepare: false, onnotice: () => {} });
 try {
   await sql.unsafe(fs.readFileSync(new URL('../db/schema.sql', import.meta.url), 'utf8'));
-  const [{ n }] = await sql`SELECT count(*)::int AS n FROM information_schema.tables WHERE table_schema = 'public' AND table_name IN ('settings','clients','items','invoices','invoice_lines','recurring_invoices','recurring_lines')`;
-  console.log(`Database ready — ${n} of 7 tables present.`);
+  const [{ n }] = await sql`SELECT count(*)::int AS n FROM information_schema.tables WHERE table_schema = 'public' AND table_name IN ('settings','clients','items','invoices','invoice_lines','recurring_invoices','recurring_lines','sessions','login_guard','security_events','security_state')`;
+  console.log(`Database ready — ${n} of 11 tables present.`);
 } catch (e) {
   console.error('Database setup failed:', e.message);
   if (/password authentication failed/i.test(e.message)) console.error('→ Check the database password in your connection string (special characters must be URL-encoded).');

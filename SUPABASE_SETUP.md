@@ -102,8 +102,8 @@ DATABASE_URL=postgresql://postgres.abcdefghijklmnop:YOUR_PASSWORD@aws-0-ap-south
 DIRECT_URL=postgresql://postgres.abcdefghijklmnop:YOUR_PASSWORD@aws-0-ap-south-1.pooler.supabase.com:5432/postgres
 
 # --- Sign-in to the app ---
-ADMIN_PASSWORD=pick-a-strong-password-you-will-type-to-log-in
-SESSION_SECRET=paste-a-long-random-string
+ADMIN_PASSWORD_HASH=from: npm run security -- hash   (see SECURITY.md)
+SESSION_SECRET=from: npm run security -- secret
 CRON_SECRET=paste-a-different-long-random-string
 
 # --- Email (Resend — Step 6) ---
@@ -150,7 +150,7 @@ This command is safe to run again later: it never deletes data. **If you update 
 ```bash
 npm run dev
 ```
-Open <http://localhost:3000> and sign in with your `ADMIN_PASSWORD`.
+Open <http://localhost:3000> and sign in with your password.
 
 Then, in order:
 1. **Settings:** add your logo, GSTIN, PAN, address, bank and UPI details, invoice number format (for example `CREO/{FY}/`), and the email subject and message. Click **Save settings**.
@@ -181,7 +181,8 @@ The app is now connected to Supabase.
 | Name | Value |
 |---|---|
 | `DATABASE_URL` | the **Transaction pooler** string (port 6543) |
-| `ADMIN_PASSWORD` | same as local |
+| `ADMIN_PASSWORD_HASH` | same as local |
+| `TOTP_SECRET` | same as local (if you turned on two-step login) |
 | `SESSION_SECRET` | same as local |
 | `CRON_SECRET` | same as local |
 | `RESEND_API_KEY`, `EMAIL_FROM` | same as local |

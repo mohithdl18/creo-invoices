@@ -14,6 +14,7 @@ const P: Record<string, string> = {
   left: 'M15 18l-6-6 6-6', right: 'M9 18l6-6-6-6',
   search: 'M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3',
   doc: 'M14 3H6v18h12V7zM14 3v4h4',
+  shield: 'M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10zM9 12l2 2 4-4',
   bolt: 'M13 2 4 14h7l-1 8 9-12h-7z',
 };
 export function Icon({ name, size = 18, className = '', stroke = 1.8 }: { name: keyof typeof P | string; size?: number; className?: string; stroke?: number }) {
