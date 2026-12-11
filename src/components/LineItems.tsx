@@ -19,7 +19,7 @@ export function LineItems({ initial, items, defaultTax, taxMode, discount, taxLa
     <div>
       <input type="hidden" name="lines" value={JSON.stringify(lines.filter(l => l.description.trim()))} />
       <div className="overflow-x-auto">
-        <table className="tbl min-w-[720px]">
+        <table className="tbl li-tbl min-w-[720px]">
           <thead><tr><th style={{ width: '44%' }}>Item / description</th><th className="num">Qty</th><th className="num">Price (₹)</th>{taxMode !== 'none' && <th className="num">{taxLabel} %</th>}<th className="num">Amount</th><th /></tr></thead>
           <tbody>
             {lines.map((l, i) => {
@@ -34,11 +34,11 @@ export function LineItems({ initial, items, defaultTax, taxMode, discount, taxLa
                       </select>)}
                     <textarea className="input" rows={2} placeholder="What are you billing for?" value={l.description} onChange={e => set(i, 'description', e.target.value)} />
                   </td>
-                  <td className="num"><input className="input text-right w-20" inputMode="decimal" value={l.quantity} onChange={e => set(i, 'quantity', e.target.value)} /></td>
-                  <td className="num"><input className="input text-right w-32" inputMode="decimal" placeholder="0.00" value={l.rate} onChange={e => set(i, 'rate', e.target.value)} /></td>
-                  {taxMode !== 'none' && <td className="num"><input className="input text-right w-20" inputMode="decimal" value={l.tax_rate} onChange={e => set(i, 'tax_rate', e.target.value)} /></td>}
-                  <td className="num font-medium">{fm(amt)}</td>
-                  <td><button type="button" className="btn btn-sm" aria-label="Remove line" disabled={lines.length === 1} onClick={() => setLines(ls => ls.filter((_, j) => j !== i))}>✕</button></td>
+                  <td className="num" data-label="Qty"><input className="input text-right w-20" inputMode="decimal" value={l.quantity} onChange={e => set(i, 'quantity', e.target.value)} /></td>
+                  <td className="num" data-label="Price (₹)"><input className="input text-right w-32" inputMode="decimal" placeholder="0.00" value={l.rate} onChange={e => set(i, 'rate', e.target.value)} /></td>
+                  {taxMode !== 'none' && <td className="num" data-label={`${taxLabel} %`}><input className="input text-right w-20" inputMode="decimal" value={l.tax_rate} onChange={e => set(i, 'tax_rate', e.target.value)} /></td>}
+                  <td className="num font-medium li-amt" data-label="Amount">{fm(amt)}</td>
+                  <td className="li-del"><button type="button" className="btn btn-sm" aria-label="Remove line" disabled={lines.length === 1} onClick={() => setLines(ls => ls.filter((_, j) => j !== i))}>✕</button></td>
                 </tr>);
             })}
           </tbody>
@@ -47,7 +47,7 @@ export function LineItems({ initial, items, defaultTax, taxMode, discount, taxLa
       <div className="flex flex-wrap justify-between items-start gap-4 mt-3">
         <button type="button" className="btn btn-sm" onClick={() => setLines(ls => [...ls, blank()])}>+ Add line</button>
         {t && (
-          <dl className="text-sm grid grid-cols-[auto_auto] gap-x-8 gap-y-1 min-w-64">
+          <dl className="text-sm grid grid-cols-[auto_auto] gap-x-8 gap-y-1 min-w-64 max-md:w-full max-md:grid-cols-[1fr_auto]">
             <dt className="text-muted">Subtotal</dt><dd className="text-right">{fm(t.subtotal)}</dd>
             {t.discount > 0 && <><dt className="text-muted">Discount</dt><dd className="text-right">− {fm(t.discount)}</dd></>}
             {taxMode === 'cgst_sgst' && <><dt className="text-muted">CGST</dt><dd className="text-right">{fm(t.cgst)}</dd><dt className="text-muted">SGST</dt><dd className="text-right">{fm(t.sgst)}</dd></>}

@@ -102,7 +102,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           <h1 className="text-[34px] font-medium tracking-[-0.02em] leading-tight">Dashboard</h1>
           <div className="text-sm text-muted mt-1">{fmtDate(t)} · here’s how money is moving</div>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2 max-md:w-full max-md:[&>a]:flex-1">
           <form action="/invoices" className="relative hidden lg:block"><Icon name="search" size={16} className="absolute left-4 top-1/2 -translate-y-1/2 text-muted" />
             <input name="q" placeholder="Search invoices…" className="input !rounded-full !pl-10 !py-2.5 w-60 !border-transparent shadow-[0_1px_0_#0000000d]" /></form>
           <Link href="/invoices/new?type=non_gst" className="btn">New bill</Link>
@@ -110,20 +110,20 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
         </div>
       </div>
 
-      <div className="flex flex-wrap items-center justify-end gap-2 mb-5">
-        <div className="seg">{RANGES.map(([k, l]) => <Link key={k} href={q({ range: k })} className={range === k ? 'on' : ''}>{l}</Link>)}</div>
-        <div className="seg !px-4 !py-2 items-center text-[13px] gap-2"><Icon name="calendar" size={16} /> {b.label}</div>
+      <div className="flex flex-wrap items-center justify-between md:justify-end gap-2 mb-5">
+        <div className="seg">{RANGES.map(([k, l]) => <Link key={k} href={q({ range: k })} className={range === k ? 'on' : ''}>{k === 'fy' ? <><span className="md:hidden">FY</span><span className="max-md:hidden">{l}</span></> : l}</Link>)}</div>
+        <div className="max-md:hidden"><div className="seg !px-4 !py-2 items-center text-[13px] gap-2"><Icon name="calendar" size={16} /> {b.label}</div></div>
       </div>
 
-      <div className="grid gap-4 grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 mb-4">
+      <div className="grid gap-3 md:gap-4 grid-cols-2 xl:grid-cols-4 mb-4">
         {kpis.map(k => (
-          <Link key={k.label} href={k.href} className={`card ${k.dark ? 'card-dark' : ''} group block`}>
+          <Link key={k.label} href={k.href} className={`card ${k.dark ? 'card-dark max-sm:col-span-2' : ''} ${k.warn !== undefined ? 'max-sm:col-span-2' : ''} group block min-w-0`}>
             <div className="relative flex items-start justify-between">
-              <span className={`text-[14px] ${k.dark ? 'text-neutral-300' : 'text-neutral-500'}`}>{k.label}</span>
-              <span className="icon-btn !w-8 !h-8"><Icon name="arrow" size={15} /></span>
+              <span className={`text-[13px] sm:text-[14px] leading-tight ${k.dark ? 'text-neutral-300' : 'text-neutral-500'}`}>{k.label}</span>
+              <span className="icon-btn !w-8 !h-8 max-sm:!w-7 max-sm:!h-7"><Icon name="arrow" size={15} /></span>
             </div>
-            <div className={`relative text-[28px] font-semibold tracking-tight mt-3 ${k.warn ? 'text-red-600' : ''}`}>{k.value}</div>
-            <div className="relative flex items-center gap-2 mt-2 text-[12px]">
+            <div className={`relative font-semibold tracking-tight mt-3 truncate ${k.dark ? 'text-[28px]' : 'text-[18px] sm:text-[28px]'} ${k.warn ? 'text-red-600' : ''}`}>{k.value}</div>
+            <div className="relative flex items-center gap-2 mt-2 text-[12px] min-w-0 max-sm:flex-wrap max-sm:gap-1">
               {k.d && <span className={`chip whitespace-nowrap ${k.d.cls}`}>{k.d.txt}</span>}
               <span className={`truncate ${k.dark ? 'text-neutral-400' : 'text-muted'}`}>{k.d ? 'vs last period · ' : ''}{k.sub}</span>
             </div>
@@ -132,7 +132,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
 
       <div className="grid gap-4 xl:grid-cols-[1.65fr_1fr] mb-4">
         <section className="card">
-          <div className="flex items-center justify-between mb-1">
+          <div className="flex flex-wrap gap-y-2 items-center justify-between mb-1">
             <div><h2 className="text-[18px] font-medium">Collections</h2><div className="text-xs text-muted mt-0.5">Received vs billed, last {n} months</div></div>
             <div className="flex items-center gap-4 text-xs text-muted">
               <span className="flex items-center gap-1.5"><i className="w-2.5 h-2.5 rounded-full bg-ink" /> Received</span>
@@ -140,12 +140,12 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
               <Link href="/board" className="icon-btn" aria-label="Open status board"><Icon name="arrow" size={16} /></Link>
             </div>
           </div>
-          <div className="flex gap-3 mt-6">
-            <div className="flex flex-col justify-between text-[11px] text-muted h-[220px] -mt-1.5 pb-0 w-11 shrink-0 text-right">
+          <div className="flex gap-2 md:gap-3 mt-6">
+            <div className="flex flex-col justify-between text-[11px] text-muted h-[180px] md:h-[220px] -mt-1.5 pb-0 w-9 md:w-11 shrink-0 text-right">
               {[4, 3, 2, 1, 0].map(k => <span key={k}>{short(step * k)}</span>)}
             </div>
             <div className="flex-1 relative">
-              <div className="absolute inset-0 h-[220px] flex flex-col justify-between pointer-events-none">{[0, 1, 2, 3, 4].map(k => <div key={k} className="border-t border-dashed border-[#ececea]" />)}</div>
+              <div className="absolute inset-0 h-[180px] md:h-[220px] flex flex-col justify-between pointer-events-none">{[0, 1, 2, 3, 4].map(k => <div key={k} className="border-t border-dashed border-[#ececea]" />)}</div>
               <div className="bars relative">
                 {series.map(s => {
                   const hot = s.mo === t.slice(0, 7);
@@ -157,7 +157,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
                     </div>);
                 })}
               </div>
-              <div className="grid grid-flow-col auto-cols-fr gap-[14px] mt-3">
+              <div className="grid grid-flow-col auto-cols-fr gap-[8px] md:gap-[14px] mt-3">
                 {series.map(s => <div key={s.mo} className={`text-center text-[12px] ${s.mo === t.slice(0, 7) ? 'font-semibold text-ink' : 'text-muted'}`}>{MON[Number(s.mo.slice(5)) - 1]}</div>)}
               </div>
             </div>
@@ -174,7 +174,7 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
             {days.map(d => {
               const on = d === t, ev = events.filter(e => e.d === d);
               return (
-                <div key={d} className={`flex flex-col items-center gap-2.5 py-3 rounded-full transition-colors ${on ? 'bg-ink text-white shadow-[0_8px_20px_-8px_#0008]' : ''}`}>
+                <div key={d} className={`flex flex-col items-center gap-2 md:gap-2.5 py-3 rounded-full transition-colors ${on ? 'bg-ink text-white shadow-[0_8px_20px_-8px_#0008]' : ''}`}>
                   <span className={`text-[12px] ${on ? 'text-neutral-300' : 'text-muted'}`}>{DOW[new Date(d + 'T00:00:00Z').getUTCDay()]}</span>
                   <span className="text-[15px] font-semibold">{Number(d.slice(8))}</span>
                   <span className="flex gap-0.5 h-1.5">{ev.slice(0, 3).map((e, k) => <i key={k} className={`w-1.5 h-1.5 rounded-full ${e.kind === 'run' ? 'bg-lime-deep' : on ? 'bg-white' : 'bg-ink'}`} />)}</span>
@@ -200,22 +200,22 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
       </div>
 
       <div className="grid gap-4 xl:grid-cols-[1.65fr_1fr]">
-        <section className="card overflow-x-auto">
+        <section className="card overflow-x-auto max-md:overflow-visible">
           <div className="flex items-center justify-between mb-2">
             <h2 className="text-[18px] font-medium">Recent invoices</h2>
             <Link href="/invoices" className="icon-btn" aria-label="All invoices"><Icon name="arrow" size={16} /></Link>
           </div>
           {!invoices.length ? <p className="text-sm text-muted py-10 text-center">No invoices yet. <Link className="underline" href="/invoices/new">Create your first one</Link>.</p> : (
-            <table className="tbl min-w-[620px]">
+            <table className="tbl rtbl min-w-[620px]">
               <thead><tr><th>Client</th><th>Number</th><th>Type</th><th className="num">Amount</th><th>Status</th></tr></thead>
               <tbody>{invoices.slice(0, 6).map(i => {
                 const name = i.client_company || i.client_name; const bg = AV[(name.charCodeAt(0) + name.length) % AV.length];
                 return (
                   <tr key={i.id}>
-                    <td><Link href={`/invoices/${i.id}`} className="flex items-center gap-3"><span className="avatar" style={{ background: bg, color: bg === '#121212' ? '#d4f56b' : '#121212' }}>{initials(name)}</span>
+                    <td className="max-md:order-1"><Link href={`/invoices/${i.id}`} className="flex items-center gap-3"><span className="avatar" style={{ background: bg, color: bg === '#121212' ? '#d4f56b' : '#121212' }}>{initials(name)}</span>
                       <span><span className="block font-medium whitespace-nowrap">{name}</span><span className="block text-xs text-muted">{fmtDate(i.issue_date)}</span></span></Link></td>
-                    <td className="whitespace-nowrap text-[13px] text-neutral-600">{i.number}</td><td><KindPill kind={i.kind} /></td>
-                    <td className="num font-semibold">{formatMoney(toMinor(i.total))}</td><td><StatusPill inv={i} /></td>
+                    <td className="whitespace-nowrap text-[13px] text-neutral-600 max-md:order-3 max-md:pl-[46px]">{i.number}</td><td className="m-hide"><KindPill kind={i.kind} /></td>
+                    <td className="num r font-semibold max-md:order-2">{formatMoney(toMinor(i.total))}</td><td className="r max-md:order-4"><StatusPill inv={i} /></td>
                   </tr>);
               })}</tbody>
             </table>)}
@@ -229,11 +229,11 @@ export default async function Dashboard({ searchParams }: { searchParams: Promis
           {!heat.length ? <p className="text-sm text-muted py-10 text-center">Bill a few clients and their activity shows up here.</p> : (
             <div className="mt-5 space-y-2">
               {heat.map(h => (
-                <div key={h.name} className="grid grid-cols-[minmax(0,1fr)_repeat(6,28px)] gap-1.5 items-center">
+                <div key={h.name} className="grid grid-cols-[minmax(0,1fr)_repeat(6,24px)] sm:grid-cols-[minmax(0,1fr)_repeat(6,28px)] gap-1.5 items-center">
                   <span className="text-[12.5px] truncate pr-2" title={`${h.name} — ${formatMoney(h.total)}`}>{h.name}</span>
                   {h.cells.map((v, k) => <span key={k} className="h-7 rounded-[9px]" style={{ background: shade(v) }} title={`${h.name} · ${MON[Number(six[k].slice(5)) - 1]}: ${formatMoney(v)}`} />)}
                 </div>))}
-              <div className="grid grid-cols-[minmax(0,1fr)_repeat(6,28px)] gap-1.5 pt-1">
+              <div className="grid grid-cols-[minmax(0,1fr)_repeat(6,24px)] sm:grid-cols-[minmax(0,1fr)_repeat(6,28px)] gap-1.5 pt-1">
                 <span />{six.map(mo => <span key={mo} className="text-[10.5px] text-muted text-center">{MON[Number(mo.slice(5)) - 1]}</span>)}
               </div>
               <div className="flex items-center justify-end gap-1.5 pt-2 text-[11px] text-muted">Less {['#f1f1ee', '#eefbcf', '#e1f7a2', '#d4f56b', '#b9e43c'].map(c => <i key={c} className="w-3.5 h-3.5 rounded-[4px]" style={{ background: c }} />)} More</div>

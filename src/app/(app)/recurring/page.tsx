@@ -28,7 +28,7 @@ export default async function Recurring() {
                 <div className="text-sm"><div className="text-muted text-xs uppercase tracking-wider">Every month on</div><div className="font-medium">Day {r.day_of_month}</div><div className="text-muted mt-1">Next: {next ? fmtDate(next) : '—'}</div></div>
                 <div className="text-sm"><div className="text-muted text-xs uppercase tracking-wider">Amount</div><div className="font-medium">{formatMoney(tot.total, r.currency)}</div>
                   <div className="text-muted mt-1">Last: {r.last_period ? fmtPeriod(r.last_period) : 'never'}</div></div>
-                <div className="flex flex-col gap-2 items-end"><Link href={`/recurring/${r.id}`} className="btn btn-sm">Edit</Link>{r.active && r.last_period !== t.slice(0, 7) && <RunNow id={r.id} label="Send now" />}</div>
+                <div className="flex md:flex-col gap-2 md:items-end max-md:pt-1 max-md:border-t max-md:border-line max-md:pt-3"><Link href={`/recurring/${r.id}`} className="btn btn-sm">Edit</Link>{r.active && r.last_period !== t.slice(0, 7) && <RunNow id={r.id} label="Send now" />}</div>
                 {r.last_error && <div className="md:col-span-4 alert alert-err text-xs">Last problem: {r.last_error}</div>}
               </div>);
           })}

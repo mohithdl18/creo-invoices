@@ -6,6 +6,7 @@ import { formatMoney, toMinor } from '@/lib/money';
 import { fmtDate, today } from '@/lib/dates';
 import { deleteInvoice, duplicateInvoice, setStatus } from '@/app/actions';
 import { PageHead } from '@/components/PageHead';
+import { Icon } from '@/components/Icon';
 import { KindPill, StatusPill } from '@/components/StatusPill';
 import { SendPanel } from '@/components/SendPanel';
 import { Submit } from '@/components/Submit';
@@ -33,7 +34,18 @@ export default async function InvoicePage({ params, searchParams }: { params: Pr
       {sp.error && <div className="alert alert-err mb-4">{sp.error}</div>}
       {inv.email_error && !sp.error && <div className="alert alert-err mb-4">Last email attempt failed: {inv.email_error}</div>}
       <div className="grid gap-5 lg:grid-cols-[1fr_340px] items-start">
-        <div className="card p-2"><iframe src={`/api/invoices/${id}/pdf`} title="Invoice PDF" className="w-full h-[78vh] rounded-lg" /></div>
+        <div className="card p-2 max-md:hidden"><iframe src={`/api/invoices/${id}/pdf`} title="Invoice PDF" className="w-full h-[78vh] rounded-lg" /></div>
+        {/* Phones can't show a PDF inside the page, so they get a preview card that opens it full screen. */}
+        <a href={`/api/invoices/${id}/pdf`} target="_blank" rel="noopener" className="md:hidden card-dark card flex items-center gap-4 active:scale-[.99] transition-transform">
+          <span className="relative w-14 h-[72px] rounded-lg bg-white text-ink flex flex-col items-center justify-center shrink-0 shadow-lg">
+            <Icon name="doc" size={22} /><span className="text-[9px] font-semibold mt-0.5">PDF</span>
+          </span>
+          <span className="relative min-w-0 flex-1">
+            <span className="block font-semibold truncate">{inv.number}</span>
+            <span className="block text-xs text-neutral-400 truncate">{inv.client_company || inv.client_name} · {formatMoney(toMinor(inv.total), inv.currency)}</span>
+            <span className="btn btn-lime btn-sm mt-2.5">View PDF</span>
+          </span>
+        </a>
         <div className="space-y-4">
           {inv.status !== 'void' && <SendPanel id={id} {...d} sentAt={inv.sent_at ? new Date(inv.sent_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata' }) + (inv.sent_to ? ` to ${inv.sent_to}` : '') : null} ready={emailConfigured()} />}
           {(inv.status === 'sent' || inv.status === 'draft') && (
