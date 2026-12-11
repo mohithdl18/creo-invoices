@@ -1,4 +1,5 @@
 import { runDue } from '@/lib/recurring';
+import { refreshRecentStatuses } from '@/lib/email';
 
 export const maxDuration = 60;
 
@@ -10,5 +11,6 @@ export async function GET(req: Request) {
   const secret = process.env.CRON_SECRET;
   if (!secret || req.headers.get('authorization') !== `Bearer ${secret}`) return new Response('Unauthorized', { status: 401 });
   const results = await runDue();
-  return Response.json({ ok: true, ran_at: new Date().toISOString(), results });
+  const statuses_checked = await refreshRecentStatuses();
+  return Response.json({ ok: true, ran_at: new Date().toISOString(), results, statuses_checked });
 }

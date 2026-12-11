@@ -40,16 +40,14 @@ export function computeTotals(lines: Line[], discountIn: string | number, taxMod
     taxByRate: [...byRate.entries()].filter(([r]) => r > 0).map(([rate, v]) => ({ rate, ...v })) };
 }
 
-export function formatMoney(minor: number, currency = 'INR') {
-  try {
-    return new Intl.NumberFormat(currency === 'INR' ? 'en-IN' : 'en-US', { style: 'currency', currency }).format(minor / 100);
-  } catch { return `${currency} ${(minor / 100).toFixed(2)}`; }
+/** This app works in Indian Rupees only. Always "₹1,23,456.00". */
+const INR = new Intl.NumberFormat('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+// eslint-disable-next-line @typescript-eslint/no-unused-vars
+export function formatMoney(minor: number, _currency?: string) {
+  return `${minor < 0 ? '-' : ''}₹${INR.format(Math.abs(minor) / 100)}`;
 }
-/** PDF-safe money (standard PDF fonts have no ₹ glyph): "INR 1,23,456.00" */
-export function formatMoneyPlain(minor: number, currency = 'INR') {
-  const n = new Intl.NumberFormat(currency === 'INR' ? 'en-IN' : 'en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).format(minor / 100);
-  return `${currency} ${n}`;
-}
+/** Number without the symbol (used in PDF table cells). */
+export function formatAmount(minor: number) { return INR.format(minor / 100); }
 
 const ONES = ['', 'One', 'Two', 'Three', 'Four', 'Five', 'Six', 'Seven', 'Eight', 'Nine', 'Ten', 'Eleven', 'Twelve', 'Thirteen', 'Fourteen', 'Fifteen', 'Sixteen', 'Seventeen', 'Eighteen', 'Nineteen'];
 const TENS = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];

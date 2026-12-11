@@ -2,34 +2,41 @@ import 'server-only';
 import type postgres from 'postgres';
 import { sql } from './db';
 import { computeTotals, fromMinor } from './money';
-import type { Line, TaxMode } from './types';
+import type { Kind, Line, TaxMode } from './types';
+import { clientCode, formatNumber } from './numbering';
 
 type Tx = postgres.TransactionSql | postgres.Sql;
 
-function fy(iso: string) { const y = Number(iso.slice(0, 4)), m = Number(iso.slice(5, 7)); const s = m >= 4 ? y : y - 1; return `${String(s).slice(2)}-${String(s + 1).slice(2)}`; }
-/** Prefix tokens: {YYYY} {YY} {MM} {FY} (Indian financial year, e.g. 26-27). */
-export function formatNumber(prefix: string, n: number, padding: number, issueDate: string) {
-  const p = prefix.replace(/\{YYYY\}/g, issueDate.slice(0, 4)).replace(/\{YY\}/g, issueDate.slice(2, 4)).replace(/\{MM\}/g, issueDate.slice(5, 7)).replace(/\{FY\}/g, fy(issueDate));
-  return p + String(n).padStart(padding, '0');
-}
+export { formatNumber } from './numbering';
 
-/** Atomically takes the next invoice number (row lock on settings; skips any number already used). */
-async function allocateNumber(tx: Tx, issueDate: string) {
+/**
+ * Atomically takes the next number: CREO-{CLIENT}-{CN}{N}.
+ * Row locks on settings (business-wide count) and the client (that client's count) so two invoices can never get the same number.
+ * GST invoices and Non-GST bills share the same counts.
+ */
+async function allocateNumber(tx: Tx, issueDate: string, clientId: number) {
+  const [c] = await tx`SELECT id, name, company, code FROM clients WHERE id = ${clientId} FOR UPDATE`;
+  if (!c) throw new Error('Client not found');
+  let code = c.code as string | null;
+  if (!code) { code = clientCode(c.company || c.name); await tx`UPDATE clients SET code = ${code} WHERE id = ${clientId}`; }
   for (;;) {
-    const [s] = await tx`UPDATE settings SET next_number = next_number + 1 WHERE id = 1 RETURNING next_number - 1 AS n, invoice_prefix, number_padding`;
-    const number = formatNumber(s.invoice_prefix, s.n, s.number_padding, issueDate);
+    const [s] = await tx`UPDATE settings SET seq_next = seq_next + 1 WHERE id = 1 RETURNING seq_next - 1 AS n, number_format, number_padding`;
+    const [cl] = await tx`UPDATE clients SET next_number = next_number + 1 WHERE id = ${clientId} RETURNING next_number - 1 AS n`;
+    const number = formatNumber(s.number_format, { client: code, clientCount: cl.n, count: s.n, padding: s.number_padding, issueDate });
     const [dup] = await tx`SELECT 1 FROM invoices WHERE number = ${number}`;
     if (!dup) return number;
   }
 }
 
 export interface InvoiceInput {
-  client_id: number; issue_date: string; due_date: string; currency: string; tax_mode: TaxMode;
+  kind: Kind; client_id: number; issue_date: string; due_date: string; currency: string; tax_mode: TaxMode;
   discount: string; notes: string | null; terms: string | null; lines: Line[];
   recurring_id?: number | null; period?: string | null; number?: string | null;
 }
 
 export function validate(input: InvoiceInput) {
+  if (input.kind !== 'gst' && input.kind !== 'non_gst') throw new Error('Choose GST invoice or Non-GST bill');
+  if (input.kind === 'non_gst') input.tax_mode = 'none'; // Non-GST bills never charge GST
   if (!input.client_id) throw new Error('Choose a client');
   if (!/^\d{4}-\d{2}-\d{2}$/.test(input.issue_date) || !/^\d{4}-\d{2}-\d{2}$/.test(input.due_date)) throw new Error('Enter valid dates');
   if (input.due_date < input.issue_date) throw new Error('Due date cannot be before the invoice date');
@@ -58,9 +65,9 @@ async function writeLines(tx: Tx, invoiceId: number, lines: Line[], taxMode: Tax
 export async function createInvoice(input: InvoiceInput, tx?: Tx): Promise<number> {
   const lines = validate(input);
   const run = async (t: Tx) => {
-    const number = input.number?.trim() || await allocateNumber(t, input.issue_date);
-    const [row] = await t`INSERT INTO invoices (number, client_id, issue_date, due_date, currency, tax_mode, notes, terms, recurring_id, period)
-      VALUES (${number}, ${input.client_id}, ${input.issue_date}, ${input.due_date}, ${input.currency}, ${input.tax_mode}, ${input.notes}, ${input.terms},
+    const number = input.number?.trim() || await allocateNumber(t, input.issue_date, input.client_id);
+    const [row] = await t`INSERT INTO invoices (number, kind, client_id, issue_date, due_date, currency, tax_mode, notes, terms, recurring_id, period)
+      VALUES (${number}, ${input.kind}, ${input.client_id}, ${input.issue_date}, ${input.due_date}, ${input.currency}, ${input.tax_mode}, ${input.notes}, ${input.terms},
         ${input.recurring_id ?? null}, ${input.period ?? null}) RETURNING id`;
     await writeLines(t, row.id, lines, input.tax_mode, input.discount);
     return row.id as number;
@@ -71,8 +78,10 @@ export async function createInvoice(input: InvoiceInput, tx?: Tx): Promise<numbe
 export async function updateInvoice(id: number, input: InvoiceInput) {
   const lines = validate(input);
   await sql.begin(async t => {
-    const [cur] = await t`SELECT status FROM invoices WHERE id = ${id} FOR UPDATE`;
+    const [cur] = await t`SELECT status, kind FROM invoices WHERE id = ${id} FOR UPDATE`;
     if (!cur) throw new Error('Invoice not found');
+    // The type is fixed once a number is issued (each type has its own series).
+    input.kind = cur.kind; if (cur.kind === 'non_gst') input.tax_mode = 'none';
     if (cur.status === 'void') throw new Error('Void invoices cannot be edited');
     const number = input.number?.trim();
     if (number) {

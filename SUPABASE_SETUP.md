@@ -15,7 +15,7 @@ This guide starts from the zip file and ends with the app live on the internet, 
    ```bash
    node -v
    ```
-   You should see `v20.12` or higher.
+   You should see `v22.12` or higher.
 2. **A code editor** (optional but helpful): VS Code, from <https://code.visualstudio.com>.
 
 ### Step 2. Unzip the project
@@ -106,12 +106,9 @@ ADMIN_PASSWORD=pick-a-strong-password-you-will-type-to-log-in
 SESSION_SECRET=paste-a-long-random-string
 CRON_SECRET=paste-a-different-long-random-string
 
-# --- Email (filled in at Step 6) ---
-SMTP_HOST=smtp.gmail.com
-SMTP_PORT=465
-SMTP_USER=admin@creocreators.in
-SMTP_PASS=your-16-character-app-password
-EMAIL_FROM="CREO CREATORS <admin@creocreators.in>"
+# --- Email (Resend — Step 6) ---
+RESEND_API_KEY=re_your_key
+EMAIL_FROM="CREO CREATORS <accounts@creocreators.in>"
 
 APP_TIMEZONE=Asia/Kolkata
 ```
@@ -123,14 +120,16 @@ node -e "console.log(require('crypto').randomBytes(32).toString('hex'))"
 
 > 🔒 `.env.local` holds your passwords. Never email it, never upload it to GitHub (it's already listed in `.gitignore`), and never paste it into a chat.
 
-### Step 6. Set up email sending (Google Workspace / Gmail)
+### Step 6. Set up email sending (Resend)
 
-1. Sign in to the Google account that will send invoices (for example admin@creocreators.in).
-2. Turn on **2-Step Verification**: <https://myaccount.google.com/security>.
-3. Open <https://myaccount.google.com/apppasswords>, create an app password named **CREO Invoices**, and copy the 16-character password (without spaces).
-4. Put it in `.env.local` as `SMTP_PASS`.
+Invoices are emailed through **Resend**. Follow **[RESEND_SETUP.md](RESEND_SETUP.md)**, Steps 1–5 (about 20 minutes). It covers creating the account, verifying `creocreators.in` and creating an API key. Then put the two values in `.env.local`:
 
-If you use Zoho Mail, set `SMTP_HOST=smtp.zoho.in` and `SMTP_PORT=465`, with your Zoho address and password.
+```bash
+RESEND_API_KEY=re_your_key
+EMAIL_FROM="CREO CREATORS <accounts@creocreators.in>"
+```
+
+You can do this later. Without it the app works fully, but the **Send** button stays disabled.
 
 ### Step 7. Create the tables in Supabase
 
@@ -142,7 +141,7 @@ You should see:
 ```
 Database ready — 7 of 7 tables present.
 ```
-This command is safe to run again later: it never deletes data.
+This command is safe to run again later: it never deletes data. **If you update the app later, run it once more** so new columns are added (for example the Non-GST series).
 
 **Check it in Supabase:** open **Table Editor** in the left sidebar. You should see `settings`, `clients`, `items`, `invoices`, `invoice_lines`, `recurring_invoices` and `recurring_lines`. Each one shows a **RLS enabled** badge. That's intentional: it stops anyone from reading your data through Supabase's public web API. The app itself is unaffected.
 
@@ -157,8 +156,9 @@ Then, in order:
 1. **Settings:** add your logo, GSTIN, PAN, address, bank and UPI details, invoice number format (for example `CREO/{FY}/`), and the email subject and message. Click **Save settings**.
 2. **Price list:** add your services and prices.
 3. **Clients:** add a test client using **your own email address**.
-4. **Invoices → New invoice:** create one for the test client and click **Save & email to client**. Check that it arrives in your inbox with the PDF attached.
-5. **Supabase → Table Editor → invoices:** your invoice is there. ✅
+4. **New GST invoice** (and try a **New Non-GST bill**): create one for the test client and click **Generate invoice**. The PDF appears with the email details on the right. Press **Send** and check that it arrives in your inbox with the PDF attached.
+5. **Status board:** the invoice moved from **Generated** to **Sent** when you pressed Send. Drag it to **Received**, confirm the date and (optionally) the UTR number. *Collected* updates.
+6. **Supabase → Table Editor → invoices:** your invoice is there. ✅
 
 The app is now connected to Supabase.
 
@@ -184,7 +184,7 @@ The app is now connected to Supabase.
 | `ADMIN_PASSWORD` | same as local |
 | `SESSION_SECRET` | same as local |
 | `CRON_SECRET` | same as local |
-| `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASS`, `EMAIL_FROM` | same as local |
+| `RESEND_API_KEY`, `EMAIL_FROM` | same as local |
 | `APP_TIMEZONE` | `Asia/Kolkata` |
 
 `DIRECT_URL` isn't needed on Vercel, because the tables already exist from Step 7.
@@ -226,6 +226,5 @@ The included `vercel.json` tells Vercel to run the auto-invoice job **every day 
 | `Tenant or user not found` | The username must be `postgres.<project-ref>` (with the dot and ref), exactly as shown in the Connect panel. |
 | `relation "settings" does not exist` | Run `npm run db:setup` (Step 7). |
 | App works locally but not on Vercel | Check every variable in Vercel's Environment Variables, then **Redeploy**. Vercel doesn't pick up changes until you redeploy. |
-| "Email isn't set up yet" banner | `SMTP_HOST`, `SMTP_USER` and `SMTP_PASS` are missing. Add them, then restart (`npm run dev`) or redeploy. |
-| `Invalid login: 535` from Gmail | Use an **App Password** (Step 6), not your normal Gmail password. |
+| "Email isn't set up yet" banner | `RESEND_API_KEY` or `EMAIL_FROM` is missing. Add them, then restart (`npm run dev`) or redeploy. More help in RESEND_SETUP.md. |
 | Auto invoice didn't send | In the app, **Auto invoices** shows the last error. In Vercel, **Logs** shows each `/api/cron` run. |

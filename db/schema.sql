@@ -20,8 +20,8 @@ CREATE TABLE IF NOT EXISTS settings (
   payment_details TEXT DEFAULT E'Bank: <your bank>\nA/c name: CREO CREATORS LLP\nA/c no: <account number>\nIFSC: <IFSC>\nUPI: <upi id>',
   notes TEXT DEFAULT 'Thank you for your business!',
   terms TEXT DEFAULT 'Payment due by the due date shown above.',
-  email_subject TEXT NOT NULL DEFAULT 'Invoice {{number}} from {{business}}',
-  email_body TEXT NOT NULL DEFAULT E'Hi {{client}},\n\nPlease find attached invoice {{number}} for {{total}}, due on {{due_date}}.\n\nThank you,\n{{business}}',
+  email_subject TEXT NOT NULL DEFAULT '{{number}} from {{business}}',
+  email_body TEXT NOT NULL DEFAULT E'Hi {{client}},\n\nPlease find attached {{doc}} {{number}} for {{total}}, due on {{due_date}}.\n\nThank you,\n{{business}}',
   updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 INSERT INTO settings (id) VALUES (1) ON CONFLICT (id) DO NOTHING;
@@ -123,3 +123,80 @@ ALTER TABLE recurring_invoices ENABLE ROW LEVEL SECURITY;
 ALTER TABLE recurring_lines ENABLE ROW LEVEL SECURITY;
 ALTER TABLE invoices ENABLE ROW LEVEL SECURITY;
 ALTER TABLE invoice_lines ENABLE ROW LEVEL SECURITY;
+
+-- v2: GST invoices + Non-GST bills (separate numbering), received date for the status board.
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS ng_prefix TEXT NOT NULL DEFAULT 'CREO/NG/{FY}/';
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS ng_next_number INT NOT NULL DEFAULT 1 CHECK (ng_next_number > 0);
+ALTER TABLE clients ADD COLUMN IF NOT EXISTS default_kind TEXT NOT NULL DEFAULT 'gst' CHECK (default_kind IN ('gst','non_gst'));
+ALTER TABLE invoices ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'gst' CHECK (kind IN ('gst','non_gst'));
+ALTER TABLE recurring_invoices ADD COLUMN IF NOT EXISTS kind TEXT NOT NULL DEFAULT 'gst' CHECK (kind IN ('gst','non_gst'));
+CREATE INDEX IF NOT EXISTS invoices_kind_idx ON invoices(kind);
+CREATE INDEX IF NOT EXISTS invoices_paid_idx ON invoices(paid_at);
+
+-- v3: optional UTR / payment reference recorded when an invoice is moved to Received. INR only.
+ALTER TABLE invoices ADD COLUMN IF NOT EXISTS payment_ref TEXT;
+
+-- v4: brand logos (white one for the black PDF header + dark one for light backgrounds) and legal links in the PDF footer.
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS logo_white_data TEXT;
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS logo_white_mime TEXT;
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS terms_url TEXT DEFAULT 'https://creocreators.in/terms-and-conditions';
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS privacy_url TEXT DEFAULT 'https://creocreators.in/privacy-policy';
+
+-- v5: email via Resend — delivery tracking per invoice, optional BCC copy to yourself.
+ALTER TABLE invoices ADD COLUMN IF NOT EXISTS email_id TEXT;
+ALTER TABLE invoices ADD COLUMN IF NOT EXISTS email_status TEXT;
+ALTER TABLE invoices ADD COLUMN IF NOT EXISTS email_status_at TIMESTAMPTZ;
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS bcc_email TEXT;
+
+-- v6: one numbering format for every invoice and bill: CREO-{CLIENT}-{CN}{N}
+--   {CLIENT} = client code (e.g. SC), {CN} = that client's invoice count, {N} = invoice count for the whole business.
+ALTER TABLE clients ADD COLUMN IF NOT EXISTS code TEXT;
+DO $$ BEGIN
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'settings' AND column_name = 'number_format') THEN
+    ALTER TABLE settings ADD COLUMN number_format TEXT NOT NULL DEFAULT 'CREO-{CLIENT}-{CN}{N}';
+    ALTER TABLE settings ADD COLUMN seq_next INT NOT NULL DEFAULT 1 CHECK (seq_next > 0);
+    UPDATE settings SET number_padding = 3, seq_next = (SELECT count(*) + 1 FROM invoices) WHERE id = 1;
+  END IF;
+  IF NOT EXISTS (SELECT 1 FROM information_schema.columns WHERE table_name = 'clients' AND column_name = 'next_number') THEN
+    ALTER TABLE clients ADD COLUMN next_number INT NOT NULL DEFAULT 1 CHECK (next_number > 0);
+    UPDATE clients c SET next_number = (SELECT count(*) + 1 FROM invoices i WHERE i.client_id = c.id);
+  END IF;
+END $$;
+
+-- v6: structured payment details (printed in a box with a UPI QR code), Thank You line, seal & signature.
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS bank_name TEXT;
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS account_name TEXT DEFAULT 'CREO CREATORS LLP';
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS account_number TEXT;
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS ifsc TEXT;
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS branch TEXT;
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS upi_id TEXT;
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS qr_data TEXT;
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS qr_mime TEXT;
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS thank_you_text TEXT DEFAULT 'Thank You';
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS thank_you_sub TEXT DEFAULT 'for choosing CREO CREATORS — it''s a pleasure creating with you.';
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS signature_data TEXT;
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS signature_mime TEXT;
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS signatory_name TEXT;
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS seal_data TEXT;
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS seal_mime TEXT;
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS seal_top_text TEXT DEFAULT 'CREO CREATORS LLP';
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS seal_bottom_text TEXT DEFAULT 'BENGALURU';
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS seal_color TEXT DEFAULT '#1f3c88';
+-- Bring over anything typed in the old free-text "Payment details" box (once).
+UPDATE settings SET
+  bank_name = COALESCE(bank_name, NULLIF(substring(payment_details from '(?im)^\s*bank(?: name)?\s*:\s*(.+)$'), '<your bank>')),
+  account_number = COALESCE(account_number, NULLIF(substring(payment_details from '(?im)^\s*a/?c\.? ?no\.?\s*:\s*(.+)$'), '<account number>')),
+  ifsc = COALESCE(ifsc, NULLIF(substring(payment_details from '(?im)^\s*ifsc\s*:\s*(.+)$'), '<IFSC>')),
+  upi_id = COALESCE(upi_id, NULLIF(substring(payment_details from '(?im)^\s*upi(?: id)?\s*:\s*(.+)$'), '<upi id>'))
+WHERE id = 1 AND payment_details IS NOT NULL;
+-- "Thank you" now prints on its own, so the old default note is no longer needed (a Note only appears when you write one).
+UPDATE settings SET notes = NULL WHERE id = 1 AND notes = 'Thank you for your business!';
+ALTER TABLE settings ALTER COLUMN notes DROP DEFAULT;
+
+-- v6: built-in Terms & Conditions and Privacy Policy pages (/terms and /privacy). Empty = built-in text.
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS terms_content TEXT;
+ALTER TABLE settings ADD COLUMN IF NOT EXISTS privacy_content TEXT;
+ALTER TABLE settings ALTER COLUMN terms_url DROP DEFAULT;
+ALTER TABLE settings ALTER COLUMN privacy_url DROP DEFAULT;
+UPDATE settings SET terms_url = NULL WHERE id = 1 AND terms_url = 'https://creocreators.in/terms-and-conditions';
+UPDATE settings SET privacy_url = NULL WHERE id = 1 AND privacy_url = 'https://creocreators.in/privacy-policy';

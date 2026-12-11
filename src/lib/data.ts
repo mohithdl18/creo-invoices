@@ -11,10 +11,11 @@ export async function getClient(id: number) { const [c] = await sql<Client[]>`SE
 export async function getItems(all = false): Promise<Item[]> { return [...await (all ? sql<Item[]>`SELECT * FROM items ORDER BY active DESC, name` : sql<Item[]>`SELECT * FROM items WHERE active ORDER BY name`)]; }
 
 export type InvoiceRow = Invoice & { client_name: string; client_company: string | null; client_email: string };
-export async function getInvoices(status?: string): Promise<InvoiceRow[]> {
-  return [...await (status
-    ? sql<InvoiceRow[]>`SELECT i.*, c.name client_name, c.company client_company, c.email client_email FROM invoices i JOIN clients c ON c.id = i.client_id WHERE i.status = ${status} ORDER BY i.issue_date DESC, i.id DESC`
-    : sql<InvoiceRow[]>`SELECT i.*, c.name client_name, c.company client_company, c.email client_email FROM invoices i JOIN clients c ON c.id = i.client_id ORDER BY i.issue_date DESC, i.id DESC`)];
+export async function getInvoices(filter: { status?: string; kind?: string } | string = {}): Promise<InvoiceRow[]> {
+  const f = typeof filter === 'string' ? { status: filter } : filter;
+  return [...await sql<InvoiceRow[]>`SELECT i.*, c.name client_name, c.company client_company, c.email client_email FROM invoices i JOIN clients c ON c.id = i.client_id
+    WHERE ${f.status ? sql`i.status = ${f.status}` : sql`TRUE`} AND ${f.kind ? sql`i.kind = ${f.kind}` : sql`TRUE`}
+    ORDER BY i.issue_date DESC, i.id DESC`];
 }
 export async function getInvoice(id: number) {
   const [inv] = await sql<InvoiceRow[]>`SELECT i.*, c.name client_name, c.company client_company, c.email client_email FROM invoices i JOIN clients c ON c.id = i.client_id WHERE i.id = ${id}`;

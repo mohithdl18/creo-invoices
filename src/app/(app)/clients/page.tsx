@@ -14,7 +14,7 @@ export default async function Clients() {
           <table className="tbl min-w-[640px]"><thead><tr><th>Client</th><th>Email</th><th>Tax</th><th className="num">Unpaid</th><th /></tr></thead>
             <tbody>{clients.map(c => (
               <tr key={c.id}><td><Link href={`/clients/${c.id}`} className="font-medium hover:underline">{c.company || c.name}</Link>{c.company && <div className="text-xs text-muted">{c.name}</div>}</td>
-                <td className="text-sm">{c.email}</td><td className="text-sm">{{ cgst_sgst: 'CGST+SGST', igst: 'IGST', none: 'No tax' }[c.tax_mode]} · {c.currency}</td>
+                <td className="text-sm">{c.email}</td><td className="text-sm">{{ cgst_sgst: 'CGST+SGST', igst: 'IGST', none: 'No tax' }[c.tax_mode]}</td>
                 <td className="num">{due(c.id)}</td><td className="num"><Link href={`/invoices/new?client=${c.id}`} className="btn btn-sm">New invoice</Link></td></tr>))}</tbody></table>)}
       </div>
     </>

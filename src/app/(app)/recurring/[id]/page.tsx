@@ -18,7 +18,7 @@ export default async function RecurringPage({ params, searchParams }: { params: 
   const common = { clients, items, defaultTax: String(Number(s.default_tax_rate)), taxLabel: s.tax_label };
   if (id === 'new') {
     return (<><PageHead title="New auto invoice" sub="Set it once — the invoice is created and emailed on the same day every month." />
-      <RecurringForm {...common} r={{ name: '', client_id: Number(client) || null, day_of_month: 1, start_date: today(), end_date: null, active: true, auto_send: true, due_days: s.default_due_days, discount: '0', notes: null, lines: [] }} /></>);
+      <RecurringForm {...common} r={{ kind: clients.find(c => c.id === Number(client))?.default_kind ?? 'gst', name: '', client_id: Number(client) || null, day_of_month: 1, start_date: today(), end_date: null, active: true, auto_send: true, due_days: s.default_due_days, discount: '0', notes: null, lines: [] }} /></>);
   }
   const r = await getRecurring(Number(id));
   if (!r) notFound();

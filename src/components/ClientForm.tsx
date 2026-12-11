@@ -18,11 +18,17 @@ export function ClientForm({ c }: { c: Partial<Client> }) {
       <div><label className="label" htmlFor="phone">Phone</label><input id="phone" name="phone" className="input" defaultValue={f('phone')} /></div>
       <div><label className="label" htmlFor="gstin">GSTIN</label><input id="gstin" name="gstin" className="input uppercase" defaultValue={f('gstin')} /></div>
       <div className="md:col-span-2"><label className="label" htmlFor="address">Billing address</label><textarea id="address" name="address" rows={3} className="input" defaultValue={f('address')} /></div>
-      <div><label className="label" htmlFor="tax">Tax on invoices</label>
+      <div><label className="label" htmlFor="tax">GST on GST invoices</label>
         <select id="tax" name="tax_mode" className="input" defaultValue={c.tax_mode ?? 'cgst_sgst'}>
-          <option value="cgst_sgst">CGST + SGST (same state)</option><option value="igst">IGST (other state)</option><option value="none">No tax (e.g. export under LUT, non-GST)</option>
+          <option value="cgst_sgst">CGST + SGST (same state)</option><option value="igst">IGST (other state)</option><option value="none">Zero-rated (export under LUT)</option>
         </select></div>
-      <div><label className="label" htmlFor="currency">Currency</label><input id="currency" name="currency" className="input uppercase" maxLength={3} defaultValue={c.currency ?? 'INR'} /><div className="hint">INR, USD, AED, EUR, GBP…</div></div>
+      <div><label className="label" htmlFor="kind">Usually billed with</label>
+        <select id="kind" name="default_kind" className="input" defaultValue={c.default_kind ?? 'gst'}><option value="gst">GST invoice</option><option value="non_gst">Non-GST bill</option></select>
+        <div className="hint">Pre-selected on new invoices for this client — you can still switch per invoice.</div></div>
+      <div><label className="label" htmlFor="code">Client code (in invoice numbers)</label><input id="code" name="code" className="input uppercase" maxLength={8} defaultValue={f('code')} placeholder="Auto — e.g. SC for The Soya Chaap Co." />
+        <div className="hint">Used as CREO-<b>{(c.code || 'SC')}</b>-002006. Leave blank to make it from the name.</div></div>
+      <div><label className="label" htmlFor="next_number">This client’s next invoice count</label><input id="next_number" name="next_number" type="number" min={1} className="input" defaultValue={c.next_number ?? 1} />
+        <div className="hint">2 → this client’s 2nd invoice prints as …-002…</div></div>
       <div className="md:col-span-2"><label className="label" htmlFor="notes">Internal notes</label><textarea id="notes" name="notes" rows={2} className="input" defaultValue={f('notes')} /></div>
       <div className="md:col-span-2 flex justify-end"><Submit>Save client</Submit></div>
     </form>

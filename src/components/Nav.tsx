@@ -1,16 +1,24 @@
 'use client';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { Icon } from './Icon';
 
-const LINKS = [['/', 'Dashboard'], ['/invoices', 'Invoices'], ['/recurring', 'Auto invoices'], ['/clients', 'Clients'], ['/items', 'Price list'], ['/settings', 'Settings']];
+const LINKS = [['/', 'Dashboard', 'home'], ['/board', 'Status board', 'board'], ['/invoices', 'Invoices', 'invoice'], ['/recurring', 'Auto invoices', 'repeat'],
+  ['/clients', 'Clients', 'users'], ['/items', 'Price list', 'tag']];
 
-export function Nav() {
+export function Nav({ bottom }: { bottom?: boolean }) {
   const p = usePathname();
+  const list = bottom ? [['/settings', 'Settings', 'settings']] : LINKS;
   return (
     <nav className="flex md:flex-col gap-1 overflow-x-auto">
-      {LINKS.map(([href, label]) => {
+      {list.map(([href, label, icon]) => {
         const on = href === '/' ? p === '/' : p.startsWith(href);
-        return <Link key={href} href={href} className={`px-3 py-2 rounded-lg text-sm whitespace-nowrap ${on ? 'bg-white text-ink font-medium' : 'text-neutral-300 hover:bg-white/10 hover:text-white'}`}>{label}</Link>;
+        return (
+          <Link key={href} href={href} className={`group flex items-center gap-3 px-3.5 py-2.5 rounded-full text-[14px] whitespace-nowrap transition-colors ${on ? 'bg-ink text-white' : 'text-neutral-600 hover:bg-neutral-100 hover:text-ink'}`}>
+            <Icon name={icon} size={18} className={on ? 'text-lime' : ''} />
+            <span className={on ? 'font-medium' : ''}>{label}</span>
+            {on && <span className="ml-auto w-1.5 h-1.5 rounded-full bg-lime hidden md:block" />}
+          </Link>);
       })}
     </nav>
   );

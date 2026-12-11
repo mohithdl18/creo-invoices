@@ -18,13 +18,13 @@ export default async function Recurring() {
       {!rows.length ? <div className="card text-center py-12 text-sm text-muted">No auto invoices yet. <Link className="underline" href="/recurring/new">Create one</Link> for each monthly retainer.</div> : (
         <div className="grid gap-4">
           {rows.map(r => {
-            const tot = computeTotals(linesMap.get(r.id) ?? [], r.discount, r.tax_mode as TaxMode);
+            const tot = computeTotals(linesMap.get(r.id) ?? [], r.discount, r.kind === 'non_gst' ? 'none' : (r.tax_mode as TaxMode));
             const next = nextRunDate(r, t);
             return (
               <div key={r.id} className="card grid gap-4 md:grid-cols-[1.4fr_1fr_1fr_auto] items-start">
                 <div><Link href={`/recurring/${r.id}`} className="font-semibold hover:underline">{r.name}</Link>
                   <div className="text-sm text-muted">{r.client_name} · {r.client_email}</div>
-                  <div className="mt-1.5 flex gap-2"><span className={`pill ${r.active ? 'pill-on' : 'pill-off'}`}>{r.active ? 'Active' : 'Paused'}</span><span className="pill pill-draft">{r.auto_send ? 'Auto-email' : 'Draft only'}</span></div></div>
+                  <div className="mt-1.5 flex gap-2"><span className={`pill ${r.active ? 'pill-on' : 'pill-off'}`}>{r.active ? 'Active' : 'Paused'}</span><span className="pill pill-draft">{r.auto_send ? 'Auto-email' : 'Draft only'}</span><span className={`pill ${r.kind === 'non_gst' ? 'pill-ng' : 'pill-gst'}`}>{r.kind === 'non_gst' ? 'Non-GST bill' : 'GST invoice'}</span></div></div>
                 <div className="text-sm"><div className="text-muted text-xs uppercase tracking-wider">Every month on</div><div className="font-medium">Day {r.day_of_month}</div><div className="text-muted mt-1">Next: {next ? fmtDate(next) : '—'}</div></div>
                 <div className="text-sm"><div className="text-muted text-xs uppercase tracking-wider">Amount</div><div className="font-medium">{formatMoney(tot.total, r.currency)}</div>
                   <div className="text-muted mt-1">Last: {r.last_period ? fmtPeriod(r.last_period) : 'never'}</div></div>

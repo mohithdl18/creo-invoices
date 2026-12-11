@@ -7,7 +7,8 @@ import { createInvoice, updateInvoice, type InvoiceInput } from '@/lib/invoices'
 import { sendInvoice } from '@/lib/email';
 import { runDue, runSchedule } from '@/lib/recurring';
 import { today } from '@/lib/dates';
-import type { Line, TaxMode } from '@/lib/types';
+import { cleanCode, clientCode } from '@/lib/numbering';
+import type { Kind, Line, Status, TaxMode } from '@/lib/types';
 
 export type FormState = { error?: string; ok?: string } | undefined;
 const str = (f: FormData, k: string) => String(f.get(k) ?? '').trim();
@@ -16,6 +17,11 @@ const TAX: TaxMode[] = ['cgst_sgst', 'igst', 'none'];
 const msg = (e: unknown) => (e instanceof Error ? e.message : String(e));
 function lines(f: FormData): Line[] {
   try { const v = JSON.parse(str(f, 'lines') || '[]'); return Array.isArray(v) ? v : []; } catch { return []; }
+}
+function urlOrNull(u: string) {
+  if (!u) return null;
+  const full = /^https?:\/\//i.test(u) ? u : `https://${u}`;
+  try { return new URL(full).toString(); } catch { throw new Error(`Not a valid link: ${u}`); }
 }
 const isRedirect = (e: unknown) => typeof e === 'object' && e !== null && 'digest' in e && String((e as { digest: string }).digest).startsWith('NEXT_REDIRECT');
 
@@ -30,19 +36,21 @@ export async function logout() { await destroySession(); redirect('/login'); }
 // ---------- Invoices ----------
 function invoiceInput(f: FormData): InvoiceInput {
   const tax = str(f, 'tax_mode') as TaxMode;
-  return { client_id: Number(str(f, 'client_id')), issue_date: str(f, 'issue_date'), due_date: str(f, 'due_date'), currency: str(f, 'currency') || 'INR',
+  const kind: Kind = str(f, 'kind') === 'non_gst' ? 'non_gst' : 'gst';
+  return { kind, client_id: Number(str(f, 'client_id')), issue_date: str(f, 'issue_date'), due_date: str(f, 'due_date'), currency: 'INR',
     tax_mode: TAX.includes(tax) ? tax : 'cgst_sgst', discount: str(f, 'discount') || '0', notes: opt(f, 'notes'), terms: opt(f, 'terms'), lines: lines(f), number: opt(f, 'number') };
 }
+/** Generates (or updates) the invoice. It is NOT emailed here — sending only happens from the Send button. */
 export async function saveInvoice(_: FormState, f: FormData): Promise<FormState> {
   await requireAuth();
   let id = Number(str(f, 'id')) || 0;
+  const isNew = !id;
   try {
     const input = invoiceInput(f);
     if (id) await updateInvoice(id, input); else id = await createInvoice(input);
-    if (str(f, 'then') === 'send') await sendInvoice(id);
-  } catch (e) { if (id && str(f, 'then') === 'send') { revalidatePath('/', 'layout'); redirect(`/invoices/${id}?error=${encodeURIComponent(msg(e))}`); } return { error: msg(e) }; }
+  } catch (e) { return { error: msg(e) }; }
   revalidatePath('/', 'layout');
-  redirect(`/invoices/${id}${str(f, 'then') === 'send' ? '?sent=1' : ''}`);
+  redirect(`/invoices/${id}?${isNew ? 'generated' : 'saved'}=1`);
 }
 export async function sendInvoiceAction(_: FormState, f: FormData): Promise<FormState> {
   await requireAuth();
@@ -55,9 +63,28 @@ export async function sendInvoiceAction(_: FormState, f: FormData): Promise<Form
 export async function setStatus(f: FormData) {
   await requireAuth();
   const id = Number(str(f, 'id')), status = str(f, 'status');
-  if (!['draft', 'sent', 'paid', 'void'].includes(status)) return;
-  await sql`UPDATE invoices SET status = ${status}, paid_at = ${status === 'paid' ? today() : null}, updated_at = now() WHERE id = ${id}`;
+  const date = /^\d{4}-\d{2}-\d{2}$/.test(str(f, 'paid_at')) ? str(f, 'paid_at') : today();
+  await moveTo(id, status as Status, date, opt(f, 'payment_ref'));
+}
+async function moveTo(id: number, status: Status, receivedOn = today(), ref: string | null = null) {
+  if (!['draft', 'sent', 'paid', 'void'].includes(status)) throw new Error('Unknown status');
+  if (status === 'paid' && receivedOn > today()) throw new Error('The received date cannot be in the future');
+  // "paid" = Received: store the date and the optional UTR / reference number.
+  await sql`UPDATE invoices SET status = ${status},
+    paid_at = ${status === 'paid' ? receivedOn : null},
+    payment_ref = ${status === 'paid' ? (ref?.trim().slice(0, 120) || null) : null}, updated_at = now() WHERE id = ${id}`;
   revalidatePath('/', 'layout');
+}
+/** Status board drag & drop. Received is set by hand when the money arrives. */
+export async function moveInvoice(id: number, status: Status, receivedOn?: string, ref?: string): Promise<FormState> {
+  await requireAuth();
+  try {
+    const [cur] = await sql`SELECT status FROM invoices WHERE id = ${id}`;
+    if (!cur) return { error: 'Invoice not found' };
+    if (cur.status === 'void') return { error: 'Void invoices cannot be moved' };
+    await moveTo(id, status, receivedOn && /^\d{4}-\d{2}-\d{2}$/.test(receivedOn) ? receivedOn : today(), ref ?? null);
+    return { ok: 'Moved' };
+  } catch (e) { return { error: msg(e) }; }
 }
 export async function deleteInvoice(f: FormData) {
   await requireAuth();
@@ -71,7 +98,7 @@ export async function duplicateInvoice(f: FormData) {
   const ls = await sql<Line[]>`SELECT description, quantity, rate, tax_rate FROM invoice_lines WHERE invoice_id = ${id} ORDER BY position`;
   const issue = today(); const days = Math.max(0, Math.round((Date.parse(inv.due_date) - Date.parse(inv.issue_date)) / 864e5));
   const due = new Date(Date.parse(issue) + days * 864e5).toISOString().slice(0, 10);
-  const newId = await createInvoice({ client_id: inv.client_id, issue_date: issue, due_date: due, currency: inv.currency, tax_mode: inv.tax_mode, discount: inv.discount,
+  const newId = await createInvoice({ kind: inv.kind, client_id: inv.client_id, issue_date: issue, due_date: due, currency: 'INR', tax_mode: inv.tax_mode, discount: inv.discount,
     notes: inv.notes, terms: inv.terms, lines: ls });
   revalidatePath('/', 'layout'); redirect(`/invoices/${newId}/edit`);
 }
@@ -85,7 +112,8 @@ export async function saveClient(_: FormState, f: FormData): Promise<FormState> 
   if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return { error: 'Enter a valid email address' };
   const tax = TAX.includes(str(f, 'tax_mode') as TaxMode) ? str(f, 'tax_mode') : 'cgst_sgst';
   const v = { name, company: opt(f, 'company'), email, cc_emails: opt(f, 'cc_emails'), phone: opt(f, 'phone'), address: opt(f, 'address'),
-    gstin: opt(f, 'gstin')?.toUpperCase() ?? null, tax_mode: tax, currency: (str(f, 'currency') || 'INR').toUpperCase(), notes: opt(f, 'notes') };
+    gstin: opt(f, 'gstin')?.toUpperCase() ?? null, tax_mode: tax, default_kind: str(f, 'default_kind') === 'non_gst' ? 'non_gst' : 'gst', currency: 'INR', notes: opt(f, 'notes'),
+    code: cleanCode(str(f, 'code')) || clientCode(opt(f, 'company') || name), next_number: Math.max(1, Number(str(f, 'next_number')) || 1) };
   if (id) await sql`UPDATE clients SET ${sql(v)} WHERE id = ${id}`; else await sql`INSERT INTO clients ${sql(v)}`;
   revalidatePath('/', 'layout'); redirect('/clients');
 }
@@ -122,7 +150,7 @@ export async function saveRecurring(_: FormState, f: FormData): Promise<FormStat
   if (!(day >= 1 && day <= 31)) return { error: 'Day of month must be 1–31' };
   if (!ls.length) return { error: 'Add at least one line item' };
   if (ls.some(l => !(Number(l.quantity) > 0) || !(Number(l.rate) >= 0))) return { error: 'Check quantities and prices' };
-  const v = { name: str(f, 'name'), client_id: Number(str(f, 'client_id')), day_of_month: day, start_date: str(f, 'start_date') || today(), end_date: opt(f, 'end_date'),
+  const v = { name: str(f, 'name'), kind: str(f, 'kind') === 'non_gst' ? 'non_gst' : 'gst', client_id: Number(str(f, 'client_id')), day_of_month: day, start_date: str(f, 'start_date') || today(), end_date: opt(f, 'end_date'),
     active: f.get('active') === 'on', auto_send: f.get('auto_send') === 'on', due_days: Number(str(f, 'due_days') || 15), discount: str(f, 'discount') || '0', notes: opt(f, 'notes') };
   await sql.begin(async t => {
     let rid = id;
@@ -143,7 +171,7 @@ export async function runRecurringNow(_: FormState, f: FormData): Promise<FormSt
     already_done: `This month's invoice already exists — nothing duplicated`, error: `Failed: ${r.error}` }[r.result];
   return r.result === 'error' || r.result === 'send_failed' ? { error: text } : { ok: text };
 }
-export async function runAllDue(_: FormState): Promise<FormState> {
+export async function runAllDue(): Promise<FormState> {
   await requireAuth();
   const res = await runDue();
   revalidatePath('/', 'layout');
@@ -160,19 +188,31 @@ export async function saveSettings(_: FormState, f: FormData): Promise<FormState
       business_name: str(f, 'business_name') || 'My Business', legal_name: str(f, 'legal_name') || str(f, 'business_name'), address: str(f, 'address'),
       gstin: opt(f, 'gstin')?.toUpperCase() ?? null, pan: opt(f, 'pan')?.toUpperCase() ?? null, email: str(f, 'email'), phone: opt(f, 'phone'), website: opt(f, 'website'),
       accent_color: /^#[0-9a-f]{6}$/i.test(str(f, 'accent_color')) ? str(f, 'accent_color') : '#1d1d1d',
-      currency: (str(f, 'currency') || 'INR').toUpperCase(), invoice_prefix: str(f, 'invoice_prefix'),
-      next_number: Math.max(1, Number(str(f, 'next_number')) || 1), number_padding: Math.min(8, Math.max(1, Number(str(f, 'number_padding')) || 4)),
+      currency: 'INR',
+      number_format: (() => { const v = str(f, 'number_format') || 'CREO-{CLIENT}-{CN}{N}'; if (!v.includes('{N}')) throw new Error('The number format must include {N} (the total invoice count) so numbers never repeat'); return v; })(),
+      seq_next: Math.max(1, Number(str(f, 'seq_next')) || 1), number_padding: Math.min(8, Math.max(1, Number(str(f, 'number_padding')) || 3)),
       tax_label: str(f, 'tax_label') || 'GST', default_tax_rate: str(f, 'default_tax_rate') || '0', default_due_days: Number(str(f, 'default_due_days') || 15),
-      payment_details: opt(f, 'payment_details'), notes: opt(f, 'notes'), terms: opt(f, 'terms'),
+      notes: opt(f, 'notes'),
+      bank_name: opt(f, 'bank_name'), branch: opt(f, 'branch'), account_name: opt(f, 'account_name'), account_number: opt(f, 'account_number'),
+      ifsc: opt(f, 'ifsc')?.toUpperCase() ?? null,
+      upi_id: (() => { const v = str(f, 'upi_id'); if (v && !/^[\w.\-]{2,}@[a-zA-Z]{2,}$/.test(v)) throw new Error('UPI ID should look like name@bank'); return v || null; })(),
+      thank_you_text: opt(f, 'thank_you_text'), thank_you_sub: opt(f, 'thank_you_sub'), signatory_name: opt(f, 'signatory_name'),
+      seal_top_text: opt(f, 'seal_top_text'), seal_bottom_text: opt(f, 'seal_bottom_text'),
+      seal_color: /^#[0-9a-f]{6}$/i.test(str(f, 'seal_color')) ? str(f, 'seal_color') : '#1f3c88',
+      terms_content: String(f.get('terms_content') ?? '').trim() || null, privacy_content: String(f.get('privacy_content') ?? '').trim() || null,
+      bcc_email: (() => { const v = str(f, 'bcc_email'); if (v && v.split(/[,;\s]+/).filter(Boolean).some(e => !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(e))) throw new Error('BCC email address looks wrong'); return v || null; })(),
+      terms_url: urlOrNull(str(f, 'terms_url')), privacy_url: urlOrNull(str(f, 'privacy_url')),
       email_subject: str(f, 'email_subject') || 'Invoice {{number}}', email_body: String(f.get('email_body') ?? ''),
     };
-    const logo = f.get('logo');
-    if (logo instanceof File && logo.size > 0) {
-      if (!['image/png', 'image/jpeg'].includes(logo.type)) return { error: 'Logo must be a PNG or JPG' };
-      if (logo.size > 1024 * 1024) return { error: 'Logo must be under 1 MB' };
-      Object.assign(v, { logo_data: Buffer.from(await logo.arrayBuffer()).toString('base64'), logo_mime: logo.type });
+    for (const [field, data, mime] of [['logo', 'logo_data', 'logo_mime'], ['logo_white', 'logo_white_data', 'logo_white_mime'], ['qr', 'qr_data', 'qr_mime'], ['signature', 'signature_data', 'signature_mime'], ['seal', 'seal_data', 'seal_mime']] as const) {
+      const file = f.get(field);
+      if (file instanceof File && file.size > 0) {
+        if (!['image/png', 'image/jpeg'].includes(file.type)) return { error: 'Images must be PNG (transparent background recommended) or JPG' };
+        if (file.size > 1024 * 1024) return { error: 'Each image must be under 1 MB' };
+        Object.assign(v, { [data]: Buffer.from(await file.arrayBuffer()).toString('base64'), [mime]: file.type });
+      }
+      if (f.get(`reset_${field}`) === 'on') Object.assign(v, { [data]: null, [mime]: null });
     }
-    if (f.get('remove_logo') === 'on') Object.assign(v, { logo_data: null, logo_mime: null });
     await sql`UPDATE settings SET ${sql(v)}, updated_at = now() WHERE id = 1`;
   } catch (e) { if (isRedirect(e)) throw e; return { error: msg(e) }; }
   revalidatePath('/', 'layout');

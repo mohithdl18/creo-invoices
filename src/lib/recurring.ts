@@ -24,7 +24,7 @@ export async function runSchedule(id: number, date = today()): Promise<RunResult
       const lines = await t<Line[]>`SELECT description, quantity, rate, tax_rate FROM recurring_lines WHERE recurring_id = ${id} ORDER BY position`;
       const s = (await t`SELECT terms FROM settings WHERE id = 1`)[0];
       const issue = scheduledDate(period, r.day_of_month) <= date ? scheduledDate(period, r.day_of_month) : date;
-      const invId = await createInvoice({ client_id: r.client_id, issue_date: issue, due_date: addDays(issue, r.due_days), currency: r.currency, tax_mode: r.tax_mode,
+      const invId = await createInvoice({ kind: r.kind, client_id: r.client_id, issue_date: issue, due_date: addDays(issue, r.due_days), currency: 'INR', tax_mode: r.kind === 'non_gst' ? 'none' : r.tax_mode,
         discount: r.discount, notes: r.notes, terms: s?.terms ?? null, lines, recurring_id: id, period }, t);
       const [inv] = await t`SELECT number FROM invoices WHERE id = ${invId}`;
       await t`UPDATE recurring_invoices SET last_period = ${period}, last_run_at = now(), last_error = NULL WHERE id = ${id}`;

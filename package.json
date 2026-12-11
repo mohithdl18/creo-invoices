@@ -11,19 +11,22 @@
     "cron:run": "node scripts/run-cron.mjs"
   },
   "dependencies": {
+    "@fontsource/great-vibes": "^5.3.1",
     "@fontsource/poppins": "^5.3.1",
+    "@pdf-lib/fontkit": "^1.1.1",
+    "@types/qrcode": "^1.5.6",
     "next": "16.5.1",
-    "nodemailer": "^10.6.6",
     "pdf-lib": "^1.17.1",
     "postgres": "^3.4.11",
+    "qrcode": "^1.5.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "resend": "^6.43.2",
     "server-only": "^0.0.1"
   },
   "devDependencies": {
     "@tailwindcss/turbopack": "4.3.3",
     "@types/node": "^20",
-    "@types/nodemailer": "^8.0.2",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "eslint": "^10",
@@ -32,6 +35,6 @@
     "typescript": "^5"
   },
   "engines": {
-    "node": ">=20.12"
+    "node": ">=22.12"
   }
 }
