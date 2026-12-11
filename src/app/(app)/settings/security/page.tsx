@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import { sql } from '@/lib/db';
 import { requireAuth } from '@/lib/auth';
 import { SECURITY, deviceLabel, fmtUntil, inLockdown, totpEnabled } from '@/lib/security';
@@ -5,6 +6,8 @@ import { revokeSession, unblock } from '@/app/actions';
 import { PageHead } from '@/components/PageHead';
 import { Submit } from '@/components/Submit';
 import { Icon } from '@/components/Icon';
+
+export const metadata: Metadata = { title: 'Security' };
 
 type SessionRow = { id: string; device_id: string; ip: string | null; user_agent: string | null; created_at: Date; expires_at: Date; last_seen_at: Date };
 type GuardRow = { key: string; failures: number; last_failure_at: Date | null; blocked_until: Date | null; label: string | null; active: boolean };

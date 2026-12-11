@@ -1,8 +1,11 @@
+import type { Metadata } from 'next';
 import { getClients, getItems, getSettings } from '@/lib/data';
 import { addDays, today } from '@/lib/dates';
 import { emailConfigured } from '@/lib/email';
 import { InvoiceForm } from '@/components/InvoiceForm';
 import { PageHead } from '@/components/PageHead';
+
+export const metadata: Metadata = { title: 'New invoice' };
 
 export default async function NewInvoice({ searchParams }: { searchParams: Promise<{ client?: string; type?: string }> }) {
   const { client, type } = await searchParams;

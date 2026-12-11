@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import QRCode from 'qrcode';
 import { getSettings } from '@/lib/data';
 import { formatNumber } from '@/lib/numbering';
@@ -7,6 +8,8 @@ import { darkLogo, dataUrl, whiteLogo } from '@/lib/brand';
 import { defaultPrivacy, defaultTerms } from '@/lib/legal';
 import { PageHead } from '@/components/PageHead';
 import { SettingsForm } from '@/components/SettingsForm';
+
+export const metadata: Metadata = { title: 'Settings' };
 
 export default async function SettingsPage() {
   const s = await getSettings();

@@ -1,9 +1,12 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { sql } from '@/lib/db';
 import { formatMoney, toMinor } from '@/lib/money';
 import { fmtPeriod, today } from '@/lib/dates';
 import { PageHead } from '@/components/PageHead';
 import { Board, type Card } from '@/components/Board';
+
+export const metadata: Metadata = { title: 'Status board' };
 
 type Row = Card & { status: string };
 

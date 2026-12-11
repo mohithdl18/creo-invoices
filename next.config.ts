@@ -25,6 +25,8 @@ const nextConfig: NextConfig = {
       // invoice PDFs may only be shown inside this app's own invoice page
       { source: '/api/invoices/:id/pdf', headers: [{ key: 'X-Frame-Options', value: 'SAMEORIGIN' }, { key: 'Content-Security-Policy', value: "frame-ancestors 'self'" }, { key: 'Cache-Control', value: 'private, no-store' }, { key: 'X-Robots-Tag', value: 'noindex' }] },
       { source: '/api/:path*', headers: [{ key: 'Cache-Control', value: 'private, no-store' }] },
+      // link-preview image and icons must be fetchable by WhatsApp, LinkedIn, iMessage etc.
+      { source: '/:file(opengraph-image|twitter-image|icon|apple-icon|icon-192|icon-512-maskable)(.*)', headers: [{ key: 'Cross-Origin-Resource-Policy', value: 'cross-origin' }, { key: 'Cache-Control', value: 'public, max-age=86400' }] },
     ];
   },
   async redirects() {

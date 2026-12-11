@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { sql } from '@/lib/db';
@@ -11,6 +12,8 @@ import { RecurringForm } from '@/components/RecurringForm';
 import { RunNow } from '@/components/RunButtons';
 import { Submit } from '@/components/Submit';
 import { StatusPill } from '@/components/StatusPill';
+
+export const metadata: Metadata = { title: 'Auto invoice' };
 
 export default async function RecurringPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ client?: string }> }) {
   const { id } = await params; const { client } = await searchParams;

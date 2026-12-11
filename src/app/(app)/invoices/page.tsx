@@ -1,9 +1,12 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getInvoices } from '@/lib/data';
 import { formatMoney, toMinor } from '@/lib/money';
 import { fmtDate } from '@/lib/dates';
 import { PageHead } from '@/components/PageHead';
 import { KindPill, StatusPill } from '@/components/StatusPill';
+
+export const metadata: Metadata = { title: 'Invoices' };
 
 const TABS = [['', 'All statuses'], ['draft', 'Created'], ['sent', 'Sent'], ['paid', 'Received'], ['void', 'Void']];
 const KINDS = [['', 'All'], ['gst', 'GST Invoices'], ['non_gst', 'Non-GST Bills']];

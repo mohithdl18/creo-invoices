@@ -1,7 +1,10 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getClients, getInvoices } from '@/lib/data';
 import { formatMoney, toMinor } from '@/lib/money';
 import { PageHead } from '@/components/PageHead';
+
+export const metadata: Metadata = { title: 'Clients' };
 
 export default async function Clients() {
   const [clients, invoices] = await Promise.all([getClients(), getInvoices('sent')]);

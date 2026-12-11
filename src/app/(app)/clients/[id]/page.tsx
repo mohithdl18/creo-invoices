@@ -1,9 +1,12 @@
+import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getClient } from '@/lib/data';
 import { deleteClient } from '@/app/actions';
 import { ClientForm } from '@/components/ClientForm';
 import { PageHead } from '@/components/PageHead';
 import { Submit } from '@/components/Submit';
+
+export const metadata: Metadata = { title: 'Client' };
 
 export default async function ClientPage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ error?: string }> }) {
   const { id } = await params; const { error } = await searchParams;

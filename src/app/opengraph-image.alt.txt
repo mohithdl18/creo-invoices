@@ -1,0 +1,1 @@
+CREO Invoices dashboard: money collected, billed, awaiting and overdue, with a monthly collections chart

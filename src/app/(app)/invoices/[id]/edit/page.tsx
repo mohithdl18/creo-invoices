@@ -1,8 +1,11 @@
+import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { getClients, getInvoice, getItems, getSettings } from '@/lib/data';
 import { emailConfigured } from '@/lib/email';
 import { InvoiceForm } from '@/components/InvoiceForm';
 import { PageHead } from '@/components/PageHead';
+
+export const metadata: Metadata = { title: 'Edit invoice' };
 
 export default async function EditInvoice({ params }: { params: Promise<{ id: string }> }) {
   const inv = await getInvoice(Number((await params).id));

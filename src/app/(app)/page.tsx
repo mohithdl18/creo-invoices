@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getInvoices, getRecurrings } from '@/lib/data';
 import { formatMoney, toMinor } from '@/lib/money';
@@ -5,6 +6,8 @@ import { addDays, fmtDate, nextPeriod, today } from '@/lib/dates';
 import { nextRunDate } from '@/lib/recurring';
 import { Icon } from '@/components/Icon';
 import { KindPill, StatusPill } from '@/components/StatusPill';
+
+export const metadata: Metadata = { title: 'Dashboard' };
 
 const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const DOW = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];

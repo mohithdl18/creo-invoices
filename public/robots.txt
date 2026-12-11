@@ -1,4 +1,18 @@
+# Private billing app. Link-preview bots (WhatsApp, Facebook, LinkedIn, X, Slack, Telegram, Discord, Apple)
+# may read the page title and preview image; search engines may only see the public Terms and Privacy pages.
+User-agent: facebookexternalhit
+User-agent: Facebot
+User-agent: WhatsApp
+User-agent: LinkedInBot
+User-agent: Twitterbot
+User-agent: Slackbot-LinkExpanding
+User-agent: TelegramBot
+User-agent: Discordbot
+User-agent: Applebot
+Allow: /
+
 User-agent: *
-Disallow: /
 Allow: /terms
 Allow: /privacy
+Allow: /opengraph-image
+Disallow: /

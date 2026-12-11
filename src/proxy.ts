@@ -48,7 +48,7 @@ export function proxy(request: NextRequest) {
 
 export const config = {
   matcher: [{
-    source: '/((?!api|_next/static|_next/image|favicon.ico|robots.txt).*)',
+    source: '/((?!api|_next/static|_next/image|.*\\.[A-Za-z0-9]+$).*)', // skip files: link-preview image, icons, manifest, robots.txt
     missing: [{ type: 'header', key: 'next-router-prefetch' }, { type: 'header', key: 'purpose', value: 'prefetch' }],
   }],
 };

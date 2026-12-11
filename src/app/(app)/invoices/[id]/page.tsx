@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { notFound } from 'next/navigation';
 import { getInvoice } from '@/lib/data';
@@ -10,6 +11,8 @@ import { Icon } from '@/components/Icon';
 import { KindPill, StatusPill } from '@/components/StatusPill';
 import { SendPanel } from '@/components/SendPanel';
 import { Submit } from '@/components/Submit';
+
+export const metadata: Metadata = { title: 'Invoice' };
 
 export default async function InvoicePage({ params, searchParams }: { params: Promise<{ id: string }>; searchParams: Promise<{ sent?: string; error?: string; generated?: string; saved?: string }> }) {
   const id = Number((await params).id);

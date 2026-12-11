@@ -1,3 +1,4 @@
+import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getRecurringLinesMap, getRecurrings } from '@/lib/data';
 import { computeTotals, formatMoney } from '@/lib/money';
@@ -6,6 +7,8 @@ import { nextRunDate } from '@/lib/recurring';
 import { PageHead } from '@/components/PageHead';
 import { RunAllDue, RunNow } from '@/components/RunButtons';
 import type { TaxMode } from '@/lib/types';
+
+export const metadata: Metadata = { title: 'Auto invoices' };
 
 export default async function Recurring() {
   const [rows, linesMap] = await Promise.all([getRecurrings(), getRecurringLinesMap()]);

@@ -1,6 +1,9 @@
+import type { Metadata } from 'next';
 import { getItems, getSettings } from '@/lib/data';
 import { PageHead } from '@/components/PageHead';
 import { ItemRow } from '@/components/ItemRow';
+
+export const metadata: Metadata = { title: 'Price list' };
 
 export default async function Items() {
   const [items, s] = await Promise.all([getItems(true), getSettings()]);
